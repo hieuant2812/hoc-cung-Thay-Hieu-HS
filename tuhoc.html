@@ -24,6 +24,7 @@
 
   <!-- ===== tổng quan ===== -->
   <section id="vTong" class="hidden">
+    <div class="tabs hidden" id="tabMon" role="tablist" aria-label="Chọn môn tự học" style="margin-top:0"></div>
     <div class="card hidden" id="cGiao" style="margin-bottom:14px">
       <h3 style="margin:0 0 6px">📌 Bài thầy giao</h3>
       <div id="dsGiao"></div>
@@ -76,7 +77,7 @@
     </div>
     <div class="card" id="thithu" style="margin-top:14px">
       <h3 style="margin:0 0 4px">⏱ Thi thử THPT</h3>
-      <p class="small muted" style="margin:0 0 10px">Đề theo cấu trúc thi tốt nghiệp: 12 câu trắc nghiệm, 4 câu đúng/sai, 6 câu trả lời ngắn, 90 phút. Mỗi lần một đề khác, nộp là có điểm và lời giải. Mỗi ngày tối đa 3 lần.</p>
+      <p class="small muted" style="margin:0 0 10px"><span id="ttMoTa">Đề theo cấu trúc thi tốt nghiệp: 12 câu trắc nghiệm, 4 câu đúng/sai, 6 câu trả lời ngắn, 90 phút.</span> Mỗi lần một đề khác, nộp là có điểm và lời giải. Mỗi ngày tối đa 3 lần.</p>
       <div class="row left" style="gap:10px;flex-wrap:wrap">
         <label class="f">Đề lớp<select id="selTT"></select></label>
         <button class="btn violet" id="btnThiThu" style="align-self:end">Bắt đầu thi thử</button>
@@ -116,6 +117,7 @@
   window.addEventListener("unhandledrejection", e => bao("Lỗi: " + esc((e.reason && e.reason.message) || e.reason) + ". Em chụp màn hình gửi thầy nhé.", "red"));
   const TEN_MUC = { NB: "Nhận biết", TH: "Thông hiểu", VD: "Vận dụng", VDC: "Vận dụng cao" };
   const xem = id => ["#vTong", "#vLuyen", "#vKQ"].forEach(v => $(v).classList.toggle("hidden", v !== id));
+  const IC_MON = { "Toán": ["∑", "#3b7bff"], "Vật lí": ["⚡", "#e8780c"], "Hoá học": ["⌬", "#13a47a"], "KHTN": ["🔬", "#7a5af0"] };
   const phanTram = x => x == null ? "" : Math.round(x * 100) + "%";
   $("#linkCu").innerHTML = `Học lại lí thuyết và lời giải mẫu: <a href="sotay.html">📒 Sổ tay kiến thức</a> · <a href="mophong.html">🧪 Mô phỏng</a>`;
 
@@ -180,8 +182,20 @@
     $("#lich").innerHTML = r.lich.map(x => `<i class="${x.dung >= r.homNay.mucTieu ? "dat" : x.dung ? "co" : ""}${x.d === r.homNay.d ? " nay" : ""}" title="${x.d.split("-").reverse().join("/")}: ${x.dung} câu đúng"></i>`).join("");
     $("#btnOnLoi").textContent = r.soLoi.tong ? `📕 Ôn sổ lỗi · ${r.soLoi.denHan ? r.soLoi.denHan + " câu đến hạn" : r.soLoi.tong + " câu"}` : "📕 Sổ lỗi trống";
     $("#btnOnLoi").disabled = !r.soLoi.tong;
-    // ngân hàng
-    $("#selNH").innerHTML = r.nganHang.map(x => `<option value="${esc(x.mon + "|" + x.lop)}">${esc(x.mon)} ${x.lop}</option>`).join("") || `<option value="">(chưa có ngân hàng)</option>`;
+    // môn: Toán, Vật lí, Hoá học… (chỉ hiện khi thầy nạp từ hai môn trở lên)
+    const dsMon = [...new Set(r.nganHang.map(x => x.mon))];
+    $("#tabMon").classList.toggle("hidden", dsMon.length < 2);
+    $("#tabMon").innerHTML = dsMon.map(m => { const ic = IC_MON[m] || ["📘", "#6b5bd6"]; return `<button type="button" role="tab" data-mon="${esc(m)}" aria-selected="${m === r.mon}" style="--tc:${ic[1]}"><span class="ic">${ic[0]}</span>${esc(m)}</button>`; }).join("");
+    $$("[data-mon]").forEach(b => b.onclick = () => {
+      if (b.dataset.mon === TQ.mon) return;
+      const ls = TQ.nganHang.filter(x => x.mon === b.dataset.mon);
+      const x = ls.find(x => x.lop === TQ.lop) || ls.find(x => x.lop === TQ.khoi) || ls[0];
+      chonNH = x.mon + "|" + x.lop; API.LS.set("th-nh", chonNH); taiTong();
+    });
+    $("#ttMoTa").textContent = /^To[aá]n/i.test(r.mon) ? "Đề theo cấu trúc thi tốt nghiệp: 12 câu trắc nghiệm, 4 câu đúng/sai, 6 câu trả lời ngắn, 90 phút."
+      : `Đề ${r.mon} theo cấu trúc thi tốt nghiệp: 18 câu trắc nghiệm, 4 câu đúng/sai, 6 câu trả lời ngắn, 50 phút.`;
+    // ngân hàng: các lớp của môn đang chọn
+    $("#selNH").innerHTML = r.nganHang.filter(x => x.mon === r.mon).map(x => `<option value="${esc(x.mon + "|" + x.lop)}">${esc(x.mon)} ${x.lop}</option>`).join("") || `<option value="">(chưa có ngân hàng)</option>`;
     $("#selNH").value = r.mon + "|" + r.lop;
     // gợi ý
     $("#dsGoiY").innerHTML = r.goiY.length ? `<ul>${r.goiY.map(g => `<li><b>${esc(g.ten || g.dkey)}</b> · ${g.lyDo === "yeu" ? `em mới đúng ${phanTram(g.tiLe)} (${g.lam} câu)` : "em chưa luyện dạng này"}</li>`).join("")}</ul>` : `<p class="muted">Em đang làm tốt mọi dạng đã luyện. Thử dạng mới ở phần dưới nhé.</p>`;
