@@ -13,7 +13,7 @@
 /* ĐỔI DÒNG NÀY thành mật khẩu riêng của thầy (ít nhất 8 kí tự). */
 const KHOA_GV = "doi-mat-khau-nay";
 
-const PHIEN_BAN = "2026.11.28-7";
+const PHIEN_BAN = "2026.11.28-8";
 const HS_HAN_PHIEN_NGAY = 30;     // học sinh đăng nhập một lần dùng 30 ngày
 const GV_HAN_PHIEN_GIO = 12;      // giáo viên: 12 giờ
 const SO_LAN_SAI_TOI_DA = 5;      // sai mật khẩu 5 lần thì khoá 10 phút
@@ -1218,7 +1218,13 @@ function ghiTienDoGiao(maGiao, hsId, kq, cau) {
   return { maGiao: maGiao, ten: gx.o.ten, dung: +o.dung, soCauDung: +gx.o.soCauDung, xong: !!o.xongLuc };
 }
 /* ma trận thi thử theo cấu trúc đề THPT từ 2025: 12 TN, 4 Đ/S, 6 trả lời ngắn; câu thiếu ở mức này lấy bù mức khác */
+/* cấu trúc đề thi tốt nghiệp THPT từ 2025: Toán 12 TN + 4 Đ/S + 6 TLN, 90 phút; Vật lí, Hoá học 18 TN + 4 Đ/S + 6 TLN, 50 phút */
 const CAU_TRUC_THPT = { TN: { NB: 6, TH: 4, VD: 2 }, DS: { TH: 2, VD: 2 }, TLN: { TH: 2, VD: 3, VDC: 1 } };
+const CAU_TRUC_THPT_KHTN = { TN: { NB: 9, TH: 6, VD: 3 }, DS: { TH: 2, VD: 2 }, TLN: { TH: 3, VD: 2, VDC: 1 } };
+function cauTrucThiThu(mon) {
+  const toan = /^To[aá]n/i.test(mon);
+  return { ct: toan ? CAU_TRUC_THPT : CAU_TRUC_THPT_KHTN, soCau: toan ? 22 : 28, phut: toan ? 90 : 50 };
+}
 function maTranThiThu(mon, lop, R) {
   const pool = khoCau(mon, lop), con = {};
   Object.keys(pool).forEach(function (k) { con[k] = pool[k].length; });
@@ -1226,7 +1232,7 @@ function maTranThiThu(mon, lop, R) {
   const M = {};
   let viTri = 0;
   LOAI.forEach(function (L) {
-    const muon = CAU_TRUC_THPT[L];
+    const muon = cauTrucThiThu(mon).ct[L];
     let thieu = 0;
     const layMuc = function (m, n) {
       let lay = 0, vong = 0;
@@ -1328,7 +1334,7 @@ Object.assign(VIEC, {
     const M = maTranThiThu(mon, lop, rng(bamSo("tt|" + tk.o.id + "|" + Date.now())));
     const so = oCuaMaTran(M).length;
     if (so < 5) throw loi("Ngân hàng " + mon + " " + lop + " chưa đủ câu để thi thử.");
-    const thoiGian = Math.max(15, Math.min(90, Math.round(so * 90 / 22)));
+    const ct = cauTrucThiThu(mon), thoiGian = Math.max(15, Math.min(ct.phut, Math.round(so * ct.phut / ct.soCau)));
     return khoa(function () {
       let ma; do { ma = "T" + maNgauNhien(5); } while (timDong("BaiKT", ma));
       them("BaiKT", { maBai: ma, ten: "Thi thử THPT · " + mon + " " + lop, maLop: tk.o.maLop, mon: mon, lop: lop, maTran: JSON.stringify(M), soCau: so, thoiGian: thoiGian, dongLuc: "", trangThai: "mo", congBo: "1", taoLuc: bayGio(), moLuc: "", tuyChon: JSON.stringify({ tronCau: true, tronPA: true }), chuHS: tk.o.id });
