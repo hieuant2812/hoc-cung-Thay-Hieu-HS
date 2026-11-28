@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chuyên đề hình học THCS · Học cùng Thầy Hiếu</title>
+<meta name="theme-color" content="#8a5cf6">
+<link rel="icon" href="assets/favicon.svg"><link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="assets/fonts.css"><link rel="stylesheet" href="assets/katex/katex.min.css"><link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="assets/hs.css">
+<script src="config.js"></script>
+<script src="assets/katex/katex.min.js"></script><script src="assets/nhd/core.js"></script>
+<script src="assets/chuyende.js?v=1"></script>
+<style>
+.tikz-wrap{position:relative;display:inline-block;vertical-align:middle;margin:2px 0}
+.tikz-wrap svg{display:block;overflow:visible}
+.tikz-lbl{position:absolute;white-space:nowrap;line-height:1.1}
+.tikz-raw{font:12px ui-monospace,monospace;white-space:pre-wrap;background:#fff7e0;border:1px dashed #d9a400;padding:6px;border-radius:6px}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap in">
+  <a class="logo" href="./"><span class="mk">H</span><span><b>Học cùng <span>Thầy Hiếu</span></b><small>Góc học sinh</small></span></a>
+  <nav class="nav"><a href="./">Trang chính</a><a href="sotay.html">Sổ tay</a><a href="tuhoc.html">Tự học</a></nav>
+</div></header>
+<main class="wrap">
+  <section class="hero sm" style="background:linear-gradient(120deg,#8a5cf6,#3b7bff 60%,#10b3a3);margin-top:16px">
+    <h1>Chuyên đề hình học THCS</h1>
+    <p>Các dạng hình học nâng cao lớp 7, 8, 9 để em tự học: kiến thức cần nhớ, phương pháp, ví dụ có hình vẽ và lời giải đủ từng bước, bài tự luyện có gợi ý. Em tự giải trước rồi mới bấm xem lời giải.</p>
+  </section>
+  <div id="cdh" style="margin-top:16px"></div>
+</main>
+<footer class="foot"><div class="wrap"><div class="dev" id="chanTrang"></div></div></footer>
+<script>
+document.getElementById("chanTrang").textContent = (window.SITE || {}).chanTrang || "";
+ChuyenDeHinh.mount(document.getElementById("cdh"));
+</script>
+</body>
+</html>
