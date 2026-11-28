@@ -3,7 +3,7 @@ window.SITE = {
   tenWeb: "Học cùng Thầy Hiếu",
   khauHieu: "Đường không đi không đến, học không hành không thành.",
   chanTrang: "Phát triển bởi Thầy Hiếu - GV Toán Trường THPT An Nhơn Tây - TP.HCM",
-  phienBan: "2026.11.26",
+  phienBan: "2026.11.28",
 
   /* Địa chỉ ứng dụng web Apps Script (đuôi /exec) — dán vào giữa hai dấu ngoặc kép.
      Xem HUONG-DAN.md, mục 2. Địa chỉ này công khai cũng không sao: khoá giáo viên không nằm ở đây. */
