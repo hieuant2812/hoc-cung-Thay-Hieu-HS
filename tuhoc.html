@@ -134,12 +134,13 @@
   if (QS.get("nh")) { chonNH = QS.get("nh"); API.LS.set("th-nh", chonNH); }
   function chonSan() {
     if (!dangURL) return;
-    const dk = dangURL; dangURL = ""; history.replaceState(null, "", "tuhoc.html");
-    const o = $$(".chonD").find(c => c.value === dk);
-    if (!o) return bao("Dạng em chọn ở Sổ tay chưa có câu luyện trong ngân hàng của thầy. Em chọn dạng khác bên dưới nhé.", "blue");
-    o.checked = true; const nhan = o.closest(".th-d"); nhan.classList.add("chon-san");
-    bao(`Đã chọn sẵn dạng <b>${esc(nhan.querySelector(".ten").firstChild.textContent)}</b>. Em chọn mức, số câu rồi bấm <b>Bắt đầu luyện</b>.`, "green");
-    nhan.scrollIntoView({ block: "center", behavior: "smooth" });
+    const dks = dangURL.split(","); dangURL = ""; history.replaceState(null, "", "tuhoc.html");   // một dạng (Sổ tay) hoặc cả bài (Tài liệu: dang=a,b,c)
+    const os = $$(".chonD").filter(c => dks.includes(c.value));
+    if (!os.length) return bao("Dạng em chọn chưa có câu luyện trong ngân hàng của thầy. Em chọn dạng khác bên dưới nhé.", "blue");
+    const nhan = os.map(o => { o.checked = true; const n = o.closest(".th-d"); n.classList.add("chon-san"); return n; });
+    bao(os.length === 1 ? `Đã chọn sẵn dạng <b>${esc(nhan[0].querySelector(".ten").firstChild.textContent)}</b>. Em chọn mức, số câu rồi bấm <b>Bắt đầu luyện</b>.`
+      : `Đã chọn sẵn <b>${os.length} dạng</b> của bài. Em chọn mức, số câu rồi bấm <b>Bắt đầu luyện</b>.`, "green");
+    nhan[0].scrollIntoView({ block: "center", behavior: "smooth" });
   }
   function veTienDo(homNay, chuoi) {
     const dat = Math.min(homNay.dung, homNay.mucTieu);
