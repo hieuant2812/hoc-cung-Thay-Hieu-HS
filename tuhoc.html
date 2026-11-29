@@ -175,7 +175,7 @@
     }
     API.LS.set(KHOA_TQ, JSON.stringify({ r }));
     const daChon = $$(".chonD:checked").map(c => c.value);              // giữ dạng em đã tick trong lúc chờ
-    try { veTong(r); $$(".chonD").forEach(c => { if (daChon.includes(c.value)) c.checked = true; }); chonSan(); } catch (e) { bao("Lỗi hiển thị trang: " + esc(e.message) + ". Em chụp màn hình gửi thầy nhé.", "red"); }
+    try { veTong(r); $$(".chonD").forEach(c => { if (daChon.includes(c.value)) c.checked = true; }); chonSan(); layTruoc(r); } catch (e) { bao("Lỗi hiển thị trang: " + esc(e.message) + ". Em chụp màn hình gửi thầy nhé.", "red"); }
   }
   function veTong(r) {
     TQ = r; bao("");
@@ -265,10 +265,23 @@
   /* ---------- một lượt luyện ---------- */
   let L = null;            // { phien, cau, A, yc }
   const luuLuot = () => API.LS.set(KHOA_LUOT, L ? JSON.stringify(L) : null);
+  /* bài thầy giao: lấy sẵn một lượt câu ngay khi trang tải xong, em bấm Làm là có câu liền.
+     Lấy câu không ghi gì lên máy chủ nên lượt lấy sẵn mà em không làm cũng không sao. */
+  const TRUOC = {};
+  function layTruoc(r) {
+    (r.giao || []).filter(g => !g.xong).slice(0, 3).forEach(g => {
+      const x = TRUOC[g.maGiao]; if (x && Date.now() - x.t < 600000) return;
+      const p = goi("hs.tuHoc.lay", { cheDo: "giao", maGiao: g.maGiao, n: 5 }); p.catch(() => { });
+      TRUOC[g.maGiao] = { t: Date.now(), p };
+    });
+  }
   async function batDau(yc, nut) {
     const t = nut.textContent; nut.disabled = true; nut.textContent = "Đang lấy câu…";
     try {
-      const r = await goi("hs.tuHoc.lay", yc);
+      const s = yc.cheDo === "giao" && TRUOC[yc.maGiao]; if (s) delete TRUOC[yc.maGiao];
+      let r = null;
+      if (s && Date.now() - s.t < 600000) { try { r = await s.p; } catch (e) { r = null; } }
+      if (!r) r = await goi("hs.tuHoc.lay", yc);
       L = { phien: r.phien, cau: r.cau, A: {}, yc }; luuLuot(); veLuot(); bao("");
     } catch (e) { bao(esc(e.message), e.ma === "trong" ? "green" : "red"); }
     finally { nut.disabled = false; nut.textContent = t; }

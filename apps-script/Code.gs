@@ -13,7 +13,7 @@
 /* ĐỔI DÒNG NÀY thành mật khẩu riêng của thầy (ít nhất 8 kí tự). */
 const KHOA_GV = "doi-mat-khau-nay";
 
-const PHIEN_BAN = "2026.11.28-8";
+const PHIEN_BAN = "2026.11.29-1";
 const HS_HAN_PHIEN_NGAY = 30;     // học sinh đăng nhập một lần dùng 30 ngày
 const GV_HAN_PHIEN_GIO = 12;      // giáo viên: 12 giờ
 const SO_LAN_SAI_TOI_DA = 5;      // sai mật khẩu 5 lần thì khoá 10 phút
@@ -637,23 +637,94 @@ function deChoHS(x, c, i) {
   if (c.loai === "DS") o.y = c.order.map(function (j) { return { t: x.y[j].t }; });
   return o;
 }
-function docCauTheoKhoa(ks) {
-  const sh = trang("CauHoi"), n = sh.getLastRow() - 1, out = {};
+/* đọc các câu theo khoá. Câu đã đọc lần trước nằm trong bộ nhớ đệm (CacheService, 6 giờ, tự bỏ khi thầy nạp/xoá ngân hàng)
+   nên cả lớp làm cùng một bài giao chỉ em đầu tiên phải đọc Trang tính. hang: {khoá: số hàng} nếu đã biết (từ chỉ mục),
+   khỏi quét cả cột khoá. */
+function docCauTheoKhoa(ks, hang) {
+  const out = {}, c = boNho(), v = phienNH();
+  const kc = function (k) { return "nh:" + v + ":q:" + maKhoa(k); };
+  let con = ks.filter(function (k, i) { return k && ks.indexOf(k) === i; });
+  if (c && con.length) {
+    try {
+      const got = c.getAll(con.map(kc));
+      con = con.filter(function (k) { const x = got[kc(k)]; if (x) { out[k] = JSON.parse(x); return false; } return true; });
+    } catch (e) { }
+  }
+  if (!con.length) return out;
+  const sh = trang("CauHoi"), n = sh.getLastRow() - 1;
   if (n < 1) return out;
-  const can = {}; ks.forEach(function (k) { can[k] = 1; });
-  const hang = [];
-  sh.getRange(2, 1, n, 1).getValues().forEach(function (r, i) { if (can[docO(r[0])]) hang.push(i + 2); });
-  hang.sort(function (a, b) { return a - b; });
-  for (let i = 0; i < hang.length;) {          // gom các hàng liền nhau thành một lần đọc
-    let j = i; while (j + 1 < hang.length && hang[j + 1] === hang[j] + 1) j++;
-    sh.getRange(hang[i], 1, j - i + 1, BANG.CauHoi.length).getValues().forEach(function (r) {
+  const can = {}; con.forEach(function (k) { can[k] = 1; });
+  let hs = [];
+  const chuaRo = con.filter(function (k) { if (hang && hang[k] >= 2 && hang[k] <= n + 1) { hs.push(hang[k]); return false; } return true; });
+  if (chuaRo.length) {
+    const can2 = {}; chuaRo.forEach(function (k) { can2[k] = 1; });
+    sh.getRange(2, 1, n, 1).getValues().forEach(function (r, i) { if (can2[docO(r[0])]) hs.push(i + 2); });
+  }
+  hs = hs.filter(function (h, i) { return hs.indexOf(h) === i; }).sort(function (a, b) { return a - b; });
+  const moi = {};
+  for (let i = 0; i < hs.length;) {          // gom các hàng gần nhau (cách dưới 25 hàng) thành một lần đọc
+    let j = i; while (j + 1 < hs.length && hs[j + 1] - hs[j] <= 25) j++;
+    sh.getRange(hs[i], 1, hs[j] - hs[i] + 1, BANG.CauHoi.length).getValues().forEach(function (r) {
+      const k = docO(r[0]);
+      if (!can[k] || out[k]) return;
       const o = hangThanhO("CauHoi", r);
       o.pa = o.pa ? JSON.parse(o.pa) : null; o.y = o.y ? JSON.parse(o.y) : null;
-      out[o.k] = o;
+      out[k] = o; moi[kc(k)] = JSON.stringify(o);
     });
     i = j + 1;
   }
+  if (chuaRo.length < con.length) {           // có dùng số hàng gợi ý mà còn thiếu (gợi ý đã cũ): quét lại cột khoá
+    const sot = con.filter(function (k) { return !out[k] && chuaRo.indexOf(k) < 0; });
+    if (sot.length) { const y = docCauTheoKhoa(sot, null); Object.keys(y).forEach(function (k) { out[k] = y[k]; }); }
+  }
+  if (c) { try { Object.keys(moi).forEach(function (k) { if (moi[k].length > 95000) delete moi[k]; }); if (Object.keys(moi).length) c.putAll(moi, 21600); } catch (e) { } }
   return out;
+}
+/* chỉ mục ngân hàng theo dạng: {dkey: [[khoá, mức, số hàng], …]}. Lưu đệm theo từng dạng; thiếu thì đọc Trang tính một lần
+   (chỉ 10 cột đầu) rồi lưu cho mọi dạng của môn – lớp đó. */
+function chiMucDang(mon, lop, dkeys) {
+  const c = boNho(), v = phienNH(), goc = mon + "|" + lop;
+  const kd = function (d) { return "nh:" + v + ":i:" + maKhoa(goc + "|" + d); }, kDs = "nh:" + v + ":i:" + maKhoa(goc);
+  if (c) {
+    try {
+      const got = c.getAll([kDs].concat(dkeys.map(kd)));
+      if (got[kDs]) {
+        const co = JSON.parse(got[kDs]), out = {};
+        const du = dkeys.every(function (d) { if (!co[d]) { out[d] = []; return true; } const x = got[kd(d)]; if (!x) return false; out[d] = JSON.parse(x); return true; });
+        if (du) return out;
+      }
+    } catch (e) { }
+  }
+  // đọc một lần cho mọi môn – lớp (em khác mở bài môn khác khỏi phải đọc lại cả trang)
+  const moi = {}, sh = trang("CauHoi"), n = sh.getLastRow() - 1;
+  if (n > 0) {
+    const ci = ["k", "mon", "lop", "muc", "dkey"].map(function (x) { return BANG.CauHoi.indexOf(x); });
+    sh.getRange(2, 1, n, Math.max.apply(null, ci) + 1).getValues().forEach(function (r, i) {
+      const g = docO(r[ci[1]]) + "|" + (+r[ci[2]] || 0), d = docO(r[ci[4]]), m = moi[g] = moi[g] || {};
+      (m[d] = m[d] || []).push([docO(r[ci[0]]), docO(r[ci[3]]), i + 2]);
+    });
+  }
+  const tat = moi[goc] || {};
+  if (c) {
+    try {
+      const luu = {};
+      Object.keys(moi).forEach(function (g) {
+        const co = {};
+        Object.keys(moi[g]).forEach(function (d) { const x = JSON.stringify(moi[g][d]); if (x.length <= 95000) { luu["nh:" + v + ":i:" + maKhoa(g + "|" + d)] = x; co[d] = 1; } else co[d] = 2; });
+        luu["nh:" + v + ":i:" + maKhoa(g)] = JSON.stringify(co);
+      });
+      const ks = Object.keys(luu);
+      for (let i = 0; i < ks.length; i += 80) { const o = {}; ks.slice(i, i + 80).forEach(function (k) { o[k] = luu[k]; }); c.putAll(o, 21600); }
+    } catch (e) { }
+  }
+  const out = {}; dkeys.forEach(function (d) { out[d] = tat[d] || []; });
+  return out;
+}
+/* tên các dạng của một môn – lớp (lưu đệm) */
+function tenDangNH(mon, lop) {
+  return boNhoNH("ten|" + mon + "|" + lop, function () {
+    const t = {}; docHet("Dang").forEach(function (o) { if (o.mon === mon && +o.lop === +lop) t[o.dkey] = o.ten; }); return t;
+  });
 }
 function gopTraLoi(d, moi) {
   let tl = {}; try { tl = JSON.parse(d.o.traLoi || "{}"); } catch (e) { }
@@ -996,15 +1067,18 @@ function dangCuaNH(mon, lop) {
 /* lưu đệm (CacheService, 6 giờ) những gì chỉ phụ thuộc ngân hàng câu hỏi: danh sách môn/lớp, các dạng.
    Thầy nạp hoặc xoá ngân hàng thì đổi "phiên ngân hàng" nên bản đệm cũ tự bỏ. */
 function boNhoNH(ten, tinh) {
-  let c = null; try { c = CacheService.getScriptCache(); } catch (e) { }
-  const v = PropertiesService.getScriptProperties().getProperty("NH_PHIEN") || "0";
-  const k = "nh:" + v + ":" + Utilities.base64EncodeWebSafe(encodeURIComponent(ten));
+  const c = boNho(), v = phienNH();
+  const k = "nh:" + v + ":" + maKhoa(ten);
   if (c) { try { const s = c.get(k); if (s) return JSON.parse(s); } catch (e) { } }
   const kq = tinh();
   if (c) { try { const s = JSON.stringify(kq); if (s.length < 95000) c.put(k, s, 21600); } catch (e) { } }
   return JSON.parse(JSON.stringify(kq));
 }
-function doiPhienNH() { PropertiesService.getScriptProperties().setProperty("NH_PHIEN", String(Date.now())); }
+function boNho() { try { return CacheService.getScriptCache(); } catch (e) { return null; } }
+let PHIEN_NH_ = null;
+function phienNH() { if (PHIEN_NH_ == null) PHIEN_NH_ = PropertiesService.getScriptProperties().getProperty("NH_PHIEN") || "0"; return PHIEN_NH_; }
+function maKhoa(s) { return Utilities.base64EncodeWebSafe(encodeURIComponent(s)); }
+function doiPhienNH() { PHIEN_NH_ = String(Date.now()); PropertiesService.getScriptProperties().setProperty("NH_PHIEN", PHIEN_NH_); }
 /* gợi ý: dạng em làm sai nhiều nhất (đã làm ít nhất 3 câu), rồi tới dạng chưa làm bao giờ */
 function goiYDang(t, mon, lop, ds) {
   const diem = ds.map(function (d) {
@@ -1056,6 +1130,7 @@ Object.assign(VIEC, {
     const mon = chuanTen(yc.mon), lop = +yc.lop || 0, cheDo = String(yc.cheDo || "dang");
     const R = rng(bamSo("luyen|" + tk.o.id + "|" + Date.now()));
     let chon = [], giao = null;
+    const hangCau = {};
     if (cheDo === "giao") {
       const gx = timDong("GiaoTuHoc", String(yc.maGiao || ""));
       if (!gx || gx.o.maLop !== tk.o.maLop) throw loi("Không tìm thấy bài tự học được giao.");
@@ -1072,16 +1147,16 @@ Object.assign(VIEC, {
       let dks = null;
       if (giao) { dks = {}; docJSON(giao.dkeys, []).forEach(function (d) { dks[d] = 1; }); }
       if (cheDo === "dang") { dks = {}; (yc.dkeys || []).slice(0, 60).forEach(function (d) { dks[String(d)] = 1; }); if (!Object.keys(dks).length) throw loi("Em chọn ít nhất một dạng."); }
-      if (cheDo === "goiy") { dks = {}; goiYDang(t, mon, lop, dangCuaNH(mon, lop)).forEach(function (g) { dks[g.dkey] = 1; }); }
+      if (cheDo === "goiy") { dks = {}; goiYDang(t, mon, lop, boNhoNH("dang|" + mon + "|" + lop, function () { return dangCuaNH(mon, lop); })).forEach(function (g) { dks[g.dkey] = 1; }); }
       const muc = giao ? giao.muc : MUC.indexOf(yc.muc) >= 0 ? yc.muc : "";
-      const pool = docCot("CauHoi", ["k", "mon", "lop", "muc", "dkey"]).filter(function (o) {
-        return o.mon === monL && +o.lop === lopL && (!dks || dks[o.dkey]) && (!muc || o.muc === muc);
-      }).map(function (o) { return o.k; });
+      const dsK = dks ? Object.keys(dks) : boNhoNH("dang|" + monL + "|" + lopL, function () { return dangCuaNH(monL, lopL); }).map(function (d) { return d.dkey; });
+      const ci = chiMucDang(monL, lopL, dsK), pool = [];
+      dsK.forEach(function (d) { (ci[d] || []).forEach(function (e) { if (!muc || e[1] === muc) { pool.push(e[0]); hangCau[e[0]] = e[2]; } }); });
       if (!pool.length) throw loi("Chưa có câu nào cho lựa chọn này.");
       const chuaLam = pool.filter(function (k) { return !t.homNay.ks[k]; });
       chon = tron(chuaLam.length >= n ? chuaLam : pool, R).slice(0, n);
     }
-    const q = docCauTheoKhoa(chon);
+    const q = docCauTheoKhoa(chon, hangCau);
     const cau = chon.filter(function (k) { return q[k]; }).map(function (k) {
       const x = q[k];
       return { k: k, loai: x.loai, order: x.loai === "TN" ? tron([0, 1, 2, 3], R) : x.loai === "DS" ? [0, 1, 2, 3] : [] };
@@ -1089,10 +1164,10 @@ Object.assign(VIEC, {
     if (!cau.length) throw loi("Các câu này đã bị xoá khỏi ngân hàng.");
     const phien = taoToken({ r: "luyen", u: tk.o.id, id: ngauNhien(10), g: giao ? giao.maGiao : "", m: cheDo, b: bayGio(), c: cau.map(function (c) { return [c.k, c.order.join("")]; }) }, 12);
     const tenDang = {};
-    docHet("Dang").forEach(function (o) { tenDang[o.mon + "|" + o.lop + "|" + o.dkey] = o.ten; });
+    cau.forEach(function (c) { const x = q[c.k], g = x.mon + "|" + x.lop; if (!tenDang[g]) tenDang[g] = tenDangNH(x.mon, x.lop); });
     return {
       phien: phien,
-      cau: cau.map(function (c, i) { const x = q[c.k], o = deChoHS(x, c, i); o.muc = x.muc; o.dang = tenDang[x.mon + "|" + x.lop + "|" + x.dkey] || ""; return o; })
+      cau: cau.map(function (c, i) { const x = q[c.k], o = deChoHS(x, c, i); o.muc = x.muc; o.dang = tenDang[x.mon + "|" + x.lop][x.dkey] || ""; return o; })
     };
   },
 
