@@ -79,6 +79,8 @@ main{padding-top:14px}
 .th-dang{margin-top:10px}
 .th-chuong{border-top:1px dashed var(--line);padding:8px 0}
 .th-ch{display:flex;gap:8px;align-items:center;cursor:pointer}
+.th-tim{width:100%;margin:10px 0 2px;padding:9px 12px;border:1px solid var(--line);border-radius:12px;font:inherit}
+.th-bai{margin:2px 0 4px 22px;border-left:3px solid #e3e8f2;padding-left:8px}.th-tenbai{font-weight:700;font-size:14px;color:#3a4a6b;padding:4px 0 0}.th-bai .th-d{padding-left:4px}
 .th-d{display:grid;grid-template-columns:auto 1fr 70px;gap:8px;align-items:center;padding:5px 0 5px 22px;cursor:pointer}
 .th-d .ten small{display:block;font-size:12px;color:var(--muted)}
 .th-d .thanh{height:8px;border-radius:9px;background:#eef2f8;overflow:hidden}

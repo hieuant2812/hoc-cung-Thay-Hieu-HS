@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="assets/fonts.css"><link rel="stylesheet" href="assets/katex/katex.min.css"><link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="assets/hs.css"><link rel="stylesheet" href="assets/lam.css">
 <script src="config.js"></script><script src="assets/api.js"></script><script src="assets/loihay.js" defer></script>
-<script src="assets/katex/katex.min.js"></script><script src="assets/nhd/core.js"></script><script src="assets/hinhtudong.js"></script><script src="assets/cauhoi.js"></script>
+<script src="assets/katex/katex.min.js"></script><script src="assets/nhd/core.js"></script><script src="assets/hinhtudong.js"></script><script src="assets/cauhoi.js"></script><script src="data/chuongtrinh-li.js"></script>
 </head>
 <body class="lam">
 <header class="lam-top">
@@ -68,6 +68,7 @@
         <h3 style="margin:0">Luyện theo chủ đề</h3>
         <select id="selNH" aria-label="Môn và lớp"></select>
       </div>
+      <input type="search" id="timDang" class="th-tim hidden" placeholder="🔎 Tìm chương, bài, dạng… (vd: điện trường)">
       <div id="dsDang" class="th-dang"></div>
       <div class="row left th-luyen">
         <label class="f">Mức<select id="selMuc"><option value="">Mọi mức</option><option value="NB">Nhận biết</option><option value="TH">Thông hiểu</option><option value="VD">Vận dụng</option><option value="VDC">Vận dụng cao</option></select></label>
@@ -218,17 +219,47 @@
     const khoi = [...new Set(r.nganHang.filter(x => x.mon === r.mon).map(x => x.lop))];
     $("#selTT").innerHTML = khoi.map(k => `<option value="${k}">${esc(r.mon)} ${k}</option>`).join("") || `<option value="">(chưa có ngân hàng)</option>`;
     $("#selTT").value = String(khoi.indexOf(12) >= 0 ? 12 : r.lop);
-    // dạng theo chương
-    let h = "", ch = -1;
-    r.dang.forEach(d => {
-      if (d.chuong !== ch) { if (ch !== -1) h += `</div>`; ch = d.chuong; h += `<div class="th-chuong"><label class="th-ch"><input type="checkbox" class="chonCh" data-ch="${ch}"> <b>Chương ${ch}</b></label>`; }
-      const tl = d.lam ? d.dung / d.lam : null;
-      h += `<label class="th-d"><input type="checkbox" class="chonD" value="${esc(d.dkey)}" data-ch="${ch}"><span class="ten">${esc(d.ten || d.dkey)}<small>${d.n} câu${d.lam ? ` · đúng ${d.dung}/${d.lam}` : ""}</small></span><span class="thanh" title="${d.lam ? phanTram(tl) : "chưa làm"}"><i style="width:${tl == null ? 0 : Math.round(tl * 100)}%" class="${tl == null ? "" : tl >= 0.8 ? "tot" : tl >= 0.5 ? "kha" : "yeu"}"></i></span></label>`;
-    });
-    if (ch !== -1) h += `</div>`;
-    $("#dsDang").innerHTML = h || `<p class="muted small">Thầy chưa nạp ngân hàng cho lớp này.</p>`;
+    // dạng theo chương (Vật lí: có tên chương, tên bài theo SGK — data/chuongtrinh-li.js)
+    const veD = (d, ch) => { const tl = d.lam ? d.dung / d.lam : null;
+      return `<label class="th-d"><input type="checkbox" class="chonD" value="${esc(d.dkey)}" data-ch="${ch}"><span class="ten">${esc(d.ten || d.dkey)}<small>${d.n} câu${d.lam ? ` · đúng ${d.dung}/${d.lam}` : ""}</small></span><span class="thanh" title="${d.lam ? phanTram(tl) : "chưa làm"}"><i style="width:${tl == null ? 0 : Math.round(tl * 100)}%" class="${tl == null ? "" : tl >= 0.8 ? "tot" : tl >= 0.5 ? "kha" : "yeu"}"></i></span></label>`; };
+    let h = "";
+    if (window.CT_LI && /^V[aậ]t l[ií]/i.test(r.mon) && CT_LI.CT[r.lop]) {
+      CT_LI.xep(r.lop, r.dang).forEach(c => {
+        const bs = c.bai.filter(b => b.dang.length);
+        h += `<div class="th-chuong"><label class="th-ch"><input type="checkbox" class="chonCh" data-ch="${c.so}"${bs.length ? "" : " disabled"}> <b>Chương ${c.la}${c.ten ? ". " + esc(c.ten) : ""}</b>${bs.length ? "" : ` <small class="muted">· chưa có bài tập</small>`}</label>` +
+          bs.map(b => `<div class="th-bai"><div class="th-tenbai">Bài ${b.so}${b.ten ? ". " + esc(b.ten) : ""}</div>${b.dang.map(d => veD(d, c.so)).join("")}</div>`).join("") + `</div>`;
+      });
+    } else {
+      let ch = -1;
+      r.dang.forEach(d => {
+        if (d.chuong !== ch) { if (ch !== -1) h += `</div>`; ch = d.chuong; h += `<div class="th-chuong"><label class="th-ch"><input type="checkbox" class="chonCh" data-ch="${ch}"> <b>Chương ${ch}</b></label>`; }
+        h += veD(d, ch);
+      });
+      if (ch !== -1) h += `</div>`;
+    }
+    $("#dsDang").innerHTML = r.dang.length ? h : `<p class="muted small">Thầy chưa nạp ngân hàng cho lớp này.</p>`;
+    $("#timDang").classList.toggle("hidden", !r.dang.length); locDang();
     $$(".chonCh").forEach(c => c.onchange = () => $$(`.chonD[data-ch="${c.dataset.ch}"]`).forEach(x => x.checked = c.checked));
   }
+  /* lọc dạng theo chữ gõ vào (không cần dấu): khớp tên chương thì hiện cả chương, khớp tên bài thì hiện cả bài */
+  const boDau = x => String(x || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
+  function locDang() {
+    const q = boDau($("#timDang").value.trim());
+    $$("#dsDang .th-chuong").forEach(c => {
+      const hopC = !q || boDau(c.querySelector(".th-ch").textContent).includes(q);
+      let con = 0;
+      const nhom = c.querySelectorAll(".th-bai").length ? [...c.querySelectorAll(".th-bai")] : [c];
+      nhom.forEach(b => {
+        const tb = b.querySelector(".th-tenbai"), hopB = hopC || !!(tb && boDau(tb.textContent).includes(q));
+        let n = 0;
+        b.querySelectorAll(".th-d").forEach(d => { const ok = hopB || boDau(d.querySelector(".ten").textContent).includes(q); d.classList.toggle("hidden", !ok); if (ok) n++; });
+        if (tb) b.classList.toggle("hidden", !n && !hopB);
+        con += n;
+      });
+      c.classList.toggle("hidden", !hopC && !con);
+    });
+  }
+  $("#timDang").oninput = locDang;
   $("#selNH").onchange = () => { chonNH = $("#selNH").value; API.LS.set("th-nh", chonNH); taiTong(); };
 
   /* ---------- một lượt luyện ---------- */
